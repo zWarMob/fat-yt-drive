@@ -100,7 +100,7 @@ tools\src\Build.cmd on 64-bit Windows. The build uses the Windows .NET
 Framework compiler and writes Save YouTube Audio.exe beside this README.
 
 To publish a new app version, update CurrentVersion in tools\src\AppUpdate.cs,
-commit, then push a matching tag such as v1.0.3. GitHub Actions builds the
+commit, then push a matching tag such as v1.0.4. GitHub Actions builds the
 app and publishes Save-YouTube-Audio.exe as a release asset. The in-app
 updater checks GitHub's SHA-256 digest and only installs a newer version.
 If the tag has no release, run "Publish Windows release" from the repository's
