@@ -130,7 +130,7 @@ namespace UsbAudio
             Check((string)tags["artist"] == video.artist && (string)tags["title"] == video.track &&
                 (string)tags["album"] == video.album && (string)tags["youtube_video_id"] == Id,
                 "MP3 retains artist, track, album, and video ID");
-            var streams = ((object[])info["streams"]).Cast<Dictionary<string, object>>().ToArray();
+            var streams = ((System.Collections.ArrayList)info["streams"]).Cast<Dictionary<string, object>>().ToArray();
             var sound = streams.Single(s => (string)s["codec_type"] == "audio");
             var imageStream = streams.Single(s => (string)s["codec_type"] == "video");
             Check((string)sound["codec_name"] == "mp3" && (string)sound["sample_rate"] == "44100" &&
@@ -146,7 +146,7 @@ namespace UsbAudio
             var fallbackInfo = Probe(root, noCover);
             var fallbackTags = (Dictionary<string, object>)((Dictionary<string, object>)fallbackInfo["format"])["tags"];
             Check((string)fallbackTags["title"] == fallback.title && !fallbackTags.ContainsKey("artist") &&
-                ((object[])fallbackInfo["streams"]).Length == 1, "save without artwork or unavailable music metadata");
+                ((System.Collections.ArrayList)fallbackInfo["streams"]).Count == 1, "save without artwork or unavailable music metadata");
             Console.WriteLine("Metadata, filename, artwork, MP3 format, and duplicate checks passed.");
         }
 
