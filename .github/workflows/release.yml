@@ -44,6 +44,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $tests --updater-only $scratch.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test MP3 metadata and artwork
+        shell: pwsh
+        run: |
+          $compiler = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $sources = @(Get-ChildItem -LiteralPath 'tools\src' -Filter '*.cs' | ForEach-Object FullName)
+          $scratch = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
+          $tools = New-Item -ItemType Directory -Path (Join-Path $scratch.FullName 'tools')
+          foreach ($name in @('ffmpeg.exe', 'ffprobe.exe')) {
+            $tool = Get-Command $name -ErrorAction Stop
+            Copy-Item -LiteralPath $tool.Source -Destination $tools.FullName
+          }
+          $tests = Join-Path $scratch.FullName 'Tests.exe'
+          & $compiler /nologo /codepage:65001 /warnaserror+ /main:UsbAudio.Tests /reference:System.Web.Extensions.dll "/out:$tests" @sources
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $fixture = Join-Path $scratch.FullName 'fixture.m4a'
+          & (Join-Path $tools.FullName 'ffmpeg.exe') -v error -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=1' -c:a aac $fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $tests --metadata-only $scratch.FullName $fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish executable
         shell: pwsh
         env:

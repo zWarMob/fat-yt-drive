@@ -304,7 +304,7 @@ namespace UsbAudio
                 return;
             }
 
-            string id = selected.id;
+            Preview video = selected;
             await Work(Phrase.Saving, Phrase.SaveError, async delegate
             {
                 if (File.Exists(Path.Combine(audio.Music, fileName)))
@@ -312,7 +312,7 @@ namespace UsbAudio
                     SetStatus(Phrase.NameTaken);
                     return;
                 }
-                string result = await Task.Run(() => audio.Save(id, fileName));
+                string result = await Task.Run(() => audio.Save(video, fileName));
                 saved = true;
                 name.Text = Path.GetFileNameWithoutExtension(result);
                 RefreshTracks(Path.GetFileName(result));

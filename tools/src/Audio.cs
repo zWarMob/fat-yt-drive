@@ -1,6 +1,6 @@
 using System;
 using System.Drawing;
-using System.Globalization;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
@@ -14,6 +14,9 @@ namespace UsbAudio
     {
         public string id { get; set; }
         public string title { get; set; }
+        public string artist { get; set; }
+        public string track { get; set; }
+        public string album { get; set; }
         public Image Thumbnail { get; set; }
     }
 
@@ -60,11 +63,11 @@ namespace UsbAudio
         public static string DefaultName(Preview preview)
         {
             var name = new StringBuilder();
-            foreach (char c in preview.title.Normalize(NormalizationForm.FormD))
+            string title = !string.IsNullOrWhiteSpace(preview.artist) && !string.IsNullOrWhiteSpace(preview.track)
+                ? preview.artist + " - " + preview.track : preview.title;
+            foreach (char c in title)
             {
-                if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
-                    continue;
-                name.Append(c >= ' ' && c <= '~' && !Path.GetInvalidFileNameChars().Contains(c) ? c : ' ');
+                name.Append(!char.IsControl(c) && !Path.GetInvalidFileNameChars().Contains(c) ? c : ' ');
             }
             string value = Regex.Replace(name.ToString(), @" +", " ").Trim(' ', '.');
             value = value.Substring(0, Math.Min(value.Length, BaseNameLimit)).TrimEnd(' ', '.');
@@ -93,7 +96,7 @@ namespace UsbAudio
             {
                 string json = YtDlp(id, "--no-simulate", "--skip-download", "--write-thumbnail",
                     "--convert-thumbnails", "jpg", "--paths", temp, "--output", "preview.%(ext)s",
-                    "--print", "%(.{id,title})j");
+                    "--print", "%(.{id,title,artist,track,album})j");
                 var preview = new JavaScriptSerializer().Deserialize<Preview>(json);
                 if (preview == null || preview.id != id || string.IsNullOrWhiteSpace(preview.title))
                     throw new IOException("YouTube did not return a title for this video.");
@@ -139,8 +142,9 @@ namespace UsbAudio
             return null;
         }
 
-        public string Save(string id, string fileName)
+        public string Save(Preview preview, string fileName)
         {
+            string id = preview.id;
             Directory.CreateDirectory(Music);
             string existing = FindSaved(id);
             if (existing != null)
@@ -156,20 +160,42 @@ namespace UsbAudio
                     "--print", "after_move:filepath").TrimEnd('\r', '\n');
                 if (!File.Exists(source))
                     throw new IOException("The downloader did not produce an audio file.");
-                return Encode(source, destination, id);
+                string cover = null;
+                if (preview.Thumbnail != null)
+                {
+                    cover = Path.Combine(temp, "cover.jpg");
+                    preview.Thumbnail.Save(cover, ImageFormat.Jpeg);
+                }
+                return Encode(source, destination, preview, cover);
             });
         }
 
-        internal string Encode(string source, string destination, string id)
+        internal string Encode(string source, string destination, Preview preview, string cover)
         {
             // Write a non-playable staging file on the same volume so the final rename never overwrites a song.
             string stage = Path.Combine(Music, "." + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
-                Run(Tool("ffmpeg.exe"), "-nostdin", "-hide_banner", "-loglevel", "error", "-n", "-i", source,
-                    "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1", "-c:a", "libmp3lame",
+                var args = new System.Collections.Generic.List<string>
+                {
+                    "-nostdin", "-hide_banner", "-loglevel", "error", "-n", "-i", source
+                };
+                if (cover != null)
+                    args.AddRange(new[] { "-i", cover });
+                args.AddRange(new[] { "-map", "0:a:0" });
+                if (cover != null)
+                    args.AddRange(new[] { "-map", "1:v:0", "-c:v", "mjpeg", "-vf",
+                        "scale=w='min(600,iw)':h='min(600,ih)':force_original_aspect_ratio=decrease",
+                        "-disposition:v:0", "attached_pic", "-metadata:s:v:0", "title=Album cover",
+                        "-metadata:s:v:0", "comment=Cover (front)" });
+                args.AddRange(new[] { "-map_metadata", "-1", "-map_chapters", "-1", "-c:a", "libmp3lame",
                     "-b:a", "192k", "-ar", "44100", "-ac", "2", "-id3v2_version", "3",
-                    "-metadata", "youtube_video_id=" + id, "-f", "mp3", stage);
+                    "-metadata", "youtube_video_id=" + preview.id });
+                AddMetadata(args, "title", string.IsNullOrWhiteSpace(preview.track) ? preview.title : preview.track);
+                AddMetadata(args, "artist", preview.artist);
+                AddMetadata(args, "album", preview.album);
+                args.AddRange(new[] { "-f", "mp3", stage });
+                Run(Tool("ffmpeg.exe"), args.ToArray());
                 File.Move(stage, destination);
                 return destination;
             }
@@ -178,6 +204,12 @@ namespace UsbAudio
                 if (File.Exists(stage))
                     File.Delete(stage);
             }
+        }
+
+        private static void AddMetadata(System.Collections.Generic.List<string> args, string name, string value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                args.AddRange(new[] { "-metadata", name + "=" + value.Replace("\0", "") });
         }
 
         private static string ReadVideoTag(string file)

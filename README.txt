@@ -34,7 +34,12 @@ On a 64-bit Windows 10 or 11 PC with internet access:
 Only download audio you own or have permission to download.
 
 The drive is already FAT32. The Music folder contains stereo MP3s at 44.1 kHz
-and 192 kbps. The app recognizes a video it has already saved in that folder
+and 192 kbps. When YouTube provides artist, track and album information,
+the app adds it as MP3 tags and suggests "artist - track" as the filename
+when both artist and track are known. Otherwise it uses the video title.
+The video's thumbnail is embedded as JPEG cover art when available; the
+car's player determines whether artwork is displayed. Existing MP3s are not
+modified. The app recognizes a video it has already saved in that folder
 even if you rename the MP3. It never replaces an existing song with another
 video. If your car does not find songs in subfolders, try copying an MP3 to
 the top level of the flash drive.
@@ -95,7 +100,7 @@ tools\src\Build.cmd on 64-bit Windows. The build uses the Windows .NET
 Framework compiler and writes Save YouTube Audio.exe beside this README.
 
 To publish a new app version, update CurrentVersion in tools\src\AppUpdate.cs,
-commit, then push a matching tag such as v1.0.2. GitHub Actions builds the
+commit, then push a matching tag such as v1.0.3. GitHub Actions builds the
 app and publishes Save-YouTube-Audio.exe as a release asset. The in-app
 updater checks GitHub's SHA-256 digest and only installs a newer version.
 If the tag has no release, run "Publish Windows release" from the repository's

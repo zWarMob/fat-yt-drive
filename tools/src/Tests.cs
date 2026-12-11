@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Web.Script.Serialization;
 
 namespace UsbAudio
 {
@@ -22,6 +25,11 @@ namespace UsbAudio
                 Console.WriteLine("Release selection, update rollback, and auto-open toggle checks passed.");
                 return;
             }
+            if (args.Length == 3 && args[0] == "--metadata-only")
+            {
+                CheckMetadata(args[1], args[2]);
+                return;
+            }
 
             string app = args[0];
             string root = args[1];
@@ -38,15 +46,16 @@ namespace UsbAudio
             Check(audio.SavedTracks().Length == 0, "list is empty before the first save");
 
             Directory.CreateDirectory(audio.Music);
-            string encoded = audio.Encode(fixture, Path.Combine(audio.Music, "Custom audio name.mp3"), Id);
+            var video = new Preview { id = Id, title = "Video title" };
+            string encoded = audio.Encode(fixture, Path.Combine(audio.Music, "Custom audio name.mp3"), video, null);
             string renamed = Path.Combine(audio.Music, "Renamed in Explorer.mp3");
             File.Move(encoded, renamed);
             Check(audio.FindSaved(Id) == renamed, "detect the same video after renaming");
-            Check(audio.Save(Id, "Another title.mp3") == renamed, "don't download a duplicate");
+            Check(audio.Save(video, "Another title.mp3") == renamed, "don't download a duplicate");
             Check(audio.FindSaved(OtherId) == null, "IDs are case-sensitive");
             try
             {
-                audio.Save(OtherId, Path.GetFileName(renamed));
+                audio.Save(new Preview { id = OtherId }, Path.GetFileName(renamed));
                 throw new Exception("Expected a filename collision");
             }
             catch (IOException error) { Check(error.Message.Contains("already in Music"), "protect another video at the same filename"); }
@@ -98,6 +107,65 @@ namespace UsbAudio
                 Console.WriteLine("Preview: " + preview.title);
             }
             Console.WriteLine("Audio, duplicate detection, setup, and window checks passed.");
+        }
+
+        private static void CheckMetadata(string root, string fixture)
+        {
+            var audio = new Audio(root);
+            Directory.CreateDirectory(audio.Music);
+            var video = new Preview { id = Id, title = "Video title", artist = "Изпълнител", track = "Песен", album = "Album" };
+            Check(Audio.DefaultName(video) == "Изпълнител - Песен", "suggest artist and track with Unicode preserved");
+            Check(Audio.DefaultName(new Preview { id = Id, title = "Video title", artist = "Artist" }) == "Video title",
+                "fall back to the video title when track is missing");
+            Check(Audio.DefaultName(new Preview { id = Id, title = "Video title", track = "Track" }) == "Video title",
+                "fall back to the video title when artist is missing");
+            string cover = Path.Combine(root, "cover.jpg");
+            using (var image = new Bitmap(1200, 800))
+                image.Save(cover, System.Drawing.Imaging.ImageFormat.Jpeg);
+            string output = audio.Encode(fixture, Path.Combine(audio.Music, "custom name.mp3"), video, cover);
+            Check(audio.FindSaved(Id) == output, "duplicate detection still works with metadata and artwork");
+            var info = Probe(root, output);
+            var format = (Dictionary<string, object>)info["format"];
+            var tags = (Dictionary<string, object>)format["tags"];
+            Check((string)tags["artist"] == video.artist && (string)tags["title"] == video.track &&
+                (string)tags["album"] == video.album && (string)tags["youtube_video_id"] == Id,
+                "MP3 retains artist, track, album, and video ID");
+            var streams = ((object[])info["streams"]).Cast<Dictionary<string, object>>().ToArray();
+            var sound = streams.Single(s => (string)s["codec_type"] == "audio");
+            var imageStream = streams.Single(s => (string)s["codec_type"] == "video");
+            Check((string)sound["codec_name"] == "mp3" && (string)sound["sample_rate"] == "44100" &&
+                Convert.ToInt32(sound["channels"]) == 2 && (string)sound["bit_rate"] == "192000",
+                "audio remains stereo 44.1 kHz 192 kbps MP3");
+            Check((string)imageStream["codec_name"] == "mjpeg" && Convert.ToInt32(imageStream["width"]) <= 600 &&
+                Convert.ToInt32(imageStream["height"]) <= 600 &&
+                Convert.ToInt32(((Dictionary<string, object>)imageStream["disposition"])["attached_pic"]) == 1,
+                "JPEG cover is embedded and limited to 600 pixels");
+
+            var fallback = new Preview { id = OtherId, title = "Only video title" };
+            string noCover = audio.Encode(fixture, Path.Combine(audio.Music, "no cover.mp3"), fallback, null);
+            var fallbackInfo = Probe(root, noCover);
+            var fallbackTags = (Dictionary<string, object>)((Dictionary<string, object>)fallbackInfo["format"])["tags"];
+            Check((string)fallbackTags["title"] == fallback.title && !fallbackTags.ContainsKey("artist") &&
+                ((object[])fallbackInfo["streams"]).Length == 1, "save without artwork or unavailable music metadata");
+            Console.WriteLine("Metadata, filename, artwork, MP3 format, and duplicate checks passed.");
+        }
+
+        private static Dictionary<string, object> Probe(string root, string file)
+        {
+            var start = new ProcessStartInfo(Path.Combine(root, "tools", "ffprobe.exe"),
+                "-v error -show_streams -show_format -of json " + Audio.Quote(file))
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            using (var process = Process.Start(start))
+            {
+                string json = process.StandardOutput.ReadToEnd();
+                string errors = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                    throw new IOException("ffprobe failed: " + errors);
+                return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+            }
         }
 
         private static IEnumerable<Control> Descendants(Control parent)
