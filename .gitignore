@@ -1,0 +1,11 @@
+# Portable tools, app builds, and release staging
+*.exe
+*.dll
+*.pdb
+*.zip
+*.7z
+/tools/.app-update/
+/tools/FFmpeg-LICENSE.txt
+
+# USB contents are not project source
+/Music/

@@ -1,0 +1,41 @@
+name: Publish Windows release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build Windows app
+        shell: pwsh
+        run: |
+          $source = Get-Content -Raw -LiteralPath 'tools\src\AppUpdate.cs'
+          if ($source -notmatch 'CurrentVersion = "(\d+\.\d+\.\d+)"' -or $env:GITHUB_REF_NAME -ne "v$($Matches[1])") {
+            throw 'The release tag must match AppUpdate.CurrentVersion.'
+          }
+          & '.\tools\src\Build.cmd'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item -LiteralPath 'Save YouTube Audio.exe' -Destination 'Save-YouTube-Audio.exe'
+      - name: Test release selection and rollback
+        shell: pwsh
+        run: |
+          $compiler = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $sources = @(Get-ChildItem -LiteralPath 'tools\src' -Filter '*.cs' | ForEach-Object FullName)
+          $scratch = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
+          $tests = Join-Path $scratch.FullName 'Tests.exe'
+          & $compiler /nologo /codepage:65001 /warnaserror+ /main:UsbAudio.Tests /reference:System.Web.Extensions.dll "/out:$tests" @sources
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $tests --updater-only $scratch.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish executable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME 'Save-YouTube-Audio.exe' --verify-tag --generate-notes
