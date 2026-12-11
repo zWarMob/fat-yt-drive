@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
@@ -18,6 +17,7 @@ namespace UsbAudio
         public string track { get; set; }
         public string album { get; set; }
         public Image Thumbnail { get; set; }
+        public byte[] Cover { get; set; }
     }
 
     sealed class Audio
@@ -104,6 +104,7 @@ namespace UsbAudio
                 string thumbnail = Path.Combine(temp, "preview.jpg");
                 if (File.Exists(thumbnail))
                 {
+                    preview.Cover = File.ReadAllBytes(thumbnail);
                     using (var original = Image.FromFile(thumbnail))
                         preview.Thumbnail = new Bitmap(original);
                 }
@@ -161,10 +162,10 @@ namespace UsbAudio
                 if (!File.Exists(source))
                     throw new IOException("The downloader did not produce an audio file.");
                 string cover = null;
-                if (preview.Thumbnail != null)
+                if (preview.Cover != null)
                 {
                     cover = Path.Combine(temp, "cover.jpg");
-                    preview.Thumbnail.Save(cover, ImageFormat.Jpeg);
+                    File.WriteAllBytes(cover, preview.Cover);
                 }
                 return Encode(source, destination, preview, cover);
             });
