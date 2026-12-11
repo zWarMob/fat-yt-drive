@@ -77,10 +77,10 @@ namespace UsbAudio
         private readonly Label tracksStatus = new Label();
         private readonly Button language = new Button { AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Bottom };
         private readonly Button appUpdate = new Button();
+        private readonly CheckBox autoOpenToggle = new CheckBox { AutoCheck = false, Anchor = AnchorStyles.Left };
         private readonly LinkLabel details = new LinkLabel { AutoSize = true, Visible = false };
         private readonly Label status = new Label();
         private readonly ToolStripMenuItem options = new ToolStripMenuItem();
-        private readonly ToolStripMenuItem setup = new ToolStripMenuItem();
         private readonly ToolStripMenuItem update = new ToolStripMenuItem();
         private Preview selected;
         private Phrase statusPhrase = Phrase.Ready;
@@ -104,9 +104,7 @@ namespace UsbAudio
             StartPosition = FormStartPosition.CenterScreen;
 
             var menu = new MenuStrip();
-            options.DropDownItems.Add(setup);
             options.DropDownItems.Add(update);
-            options.DropDownOpening += delegate { UpdateSetupText(); };
             menu.Items.Add(options);
             MainMenuStrip = menu;
 
@@ -145,7 +143,7 @@ namespace UsbAudio
             language.Font = new Font("Segoe UI Symbol", 10);
             body.Controls.Add(editor, 0, 0);
             body.Controls.Add(library, 1, 0);
-            var footer = ButtonRow(language, appUpdate);
+            var footer = ButtonRow(language, appUpdate, autoOpenToggle);
             footer.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
             footer.AutoSize = true;
             body.Controls.Add(footer, 0, 1);
@@ -154,6 +152,7 @@ namespace UsbAudio
 
             language.Click += delegate { english = !english; UpdateText(); };
             appUpdate.Click += async delegate { await UpdateApp(); };
+            autoOpenToggle.Click += async delegate { await ConfigureAutoOpen(); };
             link.TextChanged += delegate { QueuePreview(); };
             previewDelay.Tick += async delegate { await LoadPreview(); };
             paste.Click += delegate
@@ -178,7 +177,6 @@ namespace UsbAudio
             };
             save.Click += async delegate { await SaveAudio(); };
             details.LinkClicked += delegate { MessageBox.Show(this, errorDetail, Text, MessageBoxButtons.OK, MessageBoxIcon.Information); };
-            setup.Click += async delegate { await ConfigureAutoOpen(); };
             update.Click += async delegate
             {
                 await Work(Phrase.Updating, Phrase.UpdateError, async delegate
@@ -214,7 +212,7 @@ namespace UsbAudio
             var row = new TableLayoutPanel { ColumnCount = controls.Length, RowCount = 1, Margin = Padding.Empty };
             for (int i = 0; i < controls.Length; i++)
             {
-                var button = controls[i] as Button;
+                var button = controls[i] as ButtonBase;
                 if (button != null)
                 {
                     row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -425,7 +423,8 @@ namespace UsbAudio
         private void RefreshControls()
         {
             link.Enabled = paste.Enabled = !busy;
-            options.Enabled = appUpdate.Enabled = !busy && !previewing && !previewDelay.Enabled;
+            options.Enabled = appUpdate.Enabled = autoOpenToggle.Enabled = !busy && !previewing && !previewDelay.Enabled;
+            autoOpenToggle.Checked = autoOpen.Enabled;
             name.Enabled = save.Enabled = !busy && !previewing && selected != null && !saved;
             AcceptButton = save.Enabled ? save : null;
         }
@@ -463,7 +462,6 @@ namespace UsbAudio
             Text = Tr(Phrase.AppTitle);
             options.Text = Tr(Phrase.Options);
             update.Text = Tr(Phrase.Update);
-            UpdateSetupText();
             linkLabel.Text = link.AccessibleName = Tr(Phrase.LinkLabel);
             paste.Text = Tr(Phrase.Paste);
             title.Text = selected == null ? Tr(Phrase.Preview) : selected.title;
@@ -474,13 +472,9 @@ namespace UsbAudio
             language.Text = english ? "\U0001F310 BG" : "\U0001F310 EN";
             language.AccessibleName = Tr(Phrase.Language);
             appUpdate.Text = Tr(Phrase.AppUpdate);
+            autoOpenToggle.Text = Tr(Phrase.AutoOpen);
             details.Text = Tr(Phrase.Details);
             status.Text = Tr(statusPhrase, statusArgs);
-        }
-
-        private void UpdateSetupText()
-        {
-            setup.Text = Tr(autoOpen.Enabled ? Phrase.AutoOff : Phrase.AutoOn);
         }
 
         private void SetStatus(Phrase phrase, params object[] args)

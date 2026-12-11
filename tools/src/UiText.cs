@@ -5,7 +5,7 @@ namespace UsbAudio
 {
     enum Phrase
     {
-        AppTitle, Options, Update, AutoOn, AutoOff, LinkLabel, Paste, Preview, NameLabel, Save, Music,
+        AppTitle, Options, Update, AutoOpen, LinkLabel, Paste, Preview, NameLabel, Save, Music,
         EmptyMusic, MusicError, Language, Details, Ready, EmptyClipboard, ClipboardError, InvalidLink,
         LoadingPreview, PreviewError, Duplicate, NoThumbnail, ReadyToSave, InvalidName, Saving, SaveError,
         NameTaken, Saved, ConfirmAutoOn, ConfirmAutoOff, AutoChanging, AutoError, AutoDisabled, AutoEnabled,
@@ -23,8 +23,7 @@ namespace UsbAudio
                 case Phrase.AppTitle: text = english ? "Save YouTube Audio" : "Аудио от YouTube"; break;
                 case Phrase.Options: text = english ? "Options" : "Настройки"; break;
                 case Phrase.Update: text = english ? "Update downloader" : "Обновяване на инструмента за изтегляне"; break;
-                case Phrase.AutoOn: text = english ? "Set up auto-open on this PC..." : "Включване на автоматичното отваряне..."; break;
-                case Phrase.AutoOff: text = english ? "Turn off auto-open on this PC" : "Изключване на автоматичното отваряне"; break;
+                case Phrase.AutoOpen: text = english ? "Auto-open on this PC" : "Автоотваряне на този компютър"; break;
                 case Phrase.LinkLabel: text = english ? "1. YouTube video link" : "1. Връзка към видео в YouTube"; break;
                 case Phrase.Paste: text = english ? "Paste link" : "Постави връзка"; break;
                 case Phrase.Preview: text = english ? "Video preview" : "Преглед на видеото"; break;
@@ -50,8 +49,8 @@ namespace UsbAudio
                 case Phrase.NameTaken: text = english ? "That filename is already in Music. Choose another filename." : "В папката Music вече има файл с това име. Изберете друго име."; break;
                 case Phrase.Saved: text = english ? "Saved to the flash drive: {0}. Close the app before safely ejecting." : "Запазено на флашката: {0}. Затворете приложението, преди да извадите флашката безопасно."; break;
                 case Phrase.ConfirmAutoOn: text = english
-                        ? "Open this app when this flash drive is plugged in on this Windows account?\r\n\r\nA helper will start with Windows. It won't download anything automatically. You can turn it off from Options."
-                        : "Да се отваря ли приложението, когато включите тази флашка в този профил на Windows?\r\n\r\nС Windows ще се стартира помощна програма. Тя няма да изтегля нищо автоматично. Можете да я изключите от „Настройки“.";
+                        ? "Open this app when this flash drive is plugged in on this Windows account?\r\n\r\nA helper will start with Windows. It won't download anything automatically. Use the same checkbox to turn it off."
+                        : "Да се отваря ли приложението, когато включите тази флашка в този профил на Windows?\r\n\r\nС Windows ще се стартира помощна програма. Тя няма да изтегля нищо автоматично. За да я изключите, махнете отметката.";
                     break;
                 case Phrase.ConfirmAutoOff: text = english ? "Stop opening this app automatically on this Windows account?" : "Да се изключи ли автоматичното отваряне за този профил на Windows?"; break;
                 case Phrase.AutoChanging: text = english ? "Changing auto-open..." : "Промяна на автоматичното отваряне..."; break;

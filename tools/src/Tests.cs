@@ -18,7 +18,8 @@ namespace UsbAudio
             if (args.Length == 2 && args[0] == "--updater-only")
             {
                 CheckUpdater(args[1]);
-                Console.WriteLine("Release selection and update rollback checks passed.");
+                CheckAutoOpenFooter(args[1]);
+                Console.WriteLine("Release selection, update rollback, and auto-open toggle checks passed.");
                 return;
             }
 
@@ -106,6 +107,35 @@ namespace UsbAudio
                 yield return child;
                 foreach (var descendant in Descendants(child))
                     yield return descendant;
+            }
+        }
+
+        private static void CheckAutoOpenFooter(string root)
+        {
+            string data = Path.Combine(root, "Mock Auto-open");
+            string shortcut = Path.Combine(root, "Mock Startup.lnk");
+            var audio = new Audio(root);
+            var autoOpen = new AutoOpen(data, shortcut);
+            using (var window = new AudioWindow(audio, autoOpen))
+            {
+                var controls = Descendants(window).ToArray();
+                var toggle = controls.OfType<CheckBox>().Single();
+                var update = controls.OfType<Button>().Single(button => button.Text == UiText.Get(Phrase.AppUpdate, false));
+                var footer = (TableLayoutPanel)update.Parent;
+                Check(toggle.Parent == footer && footer.GetColumn(toggle) == footer.GetColumn(update) + 1,
+                    "auto-open toggle is next to Update");
+                Check(!toggle.Checked && toggle.Text == UiText.Get(Phrase.AutoOpen, false),
+                    "auto-open is unchecked with no startup registration");
+            }
+
+            Directory.CreateDirectory(data);
+            File.WriteAllText(Path.Combine(data, "drive.txt"), "Test registration");
+            File.WriteAllText(shortcut, "Test shortcut");
+            using (var window = new AudioWindow(audio, autoOpen, true))
+            {
+                var toggle = Descendants(window).OfType<CheckBox>().Single();
+                Check(toggle.Checked && toggle.Text == UiText.Get(Phrase.AutoOpen, true),
+                    "existing startup registration is shown as checked in English");
             }
         }
 

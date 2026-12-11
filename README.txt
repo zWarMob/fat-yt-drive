@@ -12,9 +12,9 @@ Save YouTube Audio for your car
 4. Затворете приложението и извадете флашката безопасно.
    В колата изберете USB като източник на звук.
 
-Бутонът с глобус долу вляво сменя езика. За автоматично отваряне
-на този компютър изберете „Настройки“ > „Включване на автоматичното отваряне“.
-Бутонът „Обнови“ до глобуса проверява за нова версия на приложението.
+Бутонът с глобус долу вляво сменя езика. До него има бутон „Обнови“
+и отметка „Автоотваряне на този компютър“. Сложете отметката и потвърдете,
+ако искате приложението да се отваря при включване на флашката.
 
 English
 -------
@@ -42,12 +42,12 @@ the top level of the flash drive.
 Optional: open automatically on this PC
 ---------------------------------------
 
-From the app on the flash drive, choose Options > Set up auto-open on this PC
+From the app on the flash drive, check Auto-open on this PC next to Update
 and confirm. A small helper starts with your Windows account and opens the app
 when this particular drive is inserted. It does not download anything by
 itself. Nothing changes for other Windows accounts or computers.
 
-To undo it, choose Options > Turn off auto-open on this PC and confirm.
+To undo it, uncheck Auto-open on this PC and confirm.
 If you move or manually replace the app, turn auto-open off and set it up
 again. After an in-app update, you may also need to do this on other PCs.
 
@@ -95,7 +95,7 @@ tools\src\Build.cmd on 64-bit Windows. The build uses the Windows .NET
 Framework compiler and writes Save YouTube Audio.exe beside this README.
 
 To publish a new app version, update CurrentVersion in tools\src\AppUpdate.cs,
-commit, then push a matching tag such as v1.0.1. GitHub Actions builds the
+commit, then push a matching tag such as v1.0.2. GitHub Actions builds the
 app and publishes Save-YouTube-Audio.exe as a release asset. The in-app
 updater checks GitHub's SHA-256 digest and only installs a newer version.
 If the tag has no release, run "Publish Windows release" from the repository's
