@@ -98,5 +98,7 @@ To publish a new app version, update CurrentVersion in tools\src\AppUpdate.cs,
 commit, then push a matching tag such as v1.0.1. GitHub Actions builds the
 app and publishes Save-YouTube-Audio.exe as a release asset. The in-app
 updater checks GitHub's SHA-256 digest and only installs a newer version.
+If the tag has no release, run "Publish Windows release" from the repository's
+Actions tab and enter the existing tag.
 If an administrator requires signed or approved apps, publishing a release
 does not override that restriction.

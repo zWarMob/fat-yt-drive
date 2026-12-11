@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to publish (for example v1.0.0)
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -11,13 +17,17 @@ permissions:
 jobs:
   publish:
     runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - name: Build Windows app
         shell: pwsh
         run: |
           $source = Get-Content -Raw -LiteralPath 'tools\src\AppUpdate.cs'
-          if ($source -notmatch 'CurrentVersion = "(\d+\.\d+\.\d+)"' -or $env:GITHUB_REF_NAME -ne "v$($Matches[1])") {
+          if ($source -notmatch 'CurrentVersion = "(\d+\.\d+\.\d+)"' -or $env:RELEASE_TAG -ne "v$($Matches[1])") {
             throw 'The release tag must match AppUpdate.CurrentVersion.'
           }
           & '.\tools\src\Build.cmd'
@@ -38,4 +48,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME 'Save-YouTube-Audio.exe' --verify-tag --generate-notes
+        run: gh release create $env:RELEASE_TAG 'Save-YouTube-Audio.exe' --verify-tag --generate-notes
