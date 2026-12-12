@@ -13,6 +13,7 @@ namespace UsbAudio
         private readonly string dataFolder;
         private readonly string shortcut;
         private string Settings { get { return Path.Combine(dataFolder, "drive.txt"); } }
+        // Keep this path stable so existing auto-open registrations survive the app rename.
         private string Helper { get { return Path.Combine(dataFolder, "Save YouTube Audio.exe"); } }
         public bool Enabled { get { return File.Exists(shortcut) && File.Exists(Settings); } }
 
@@ -33,7 +34,7 @@ namespace UsbAudio
             var drive = new DriveInfo(root);
             uint serial;
             if (!TrySerial(drive, out serial))
-                throw new IOException("Auto-open can only be set up from a removable flash drive.");
+                throw new IOException("Auto-open can only be set up from a removable USB drive.");
             string digest = Hash(app);
             Directory.CreateDirectory(dataFolder);
             if (!File.Exists(Helper) || Hash(Helper) != digest)
@@ -48,7 +49,7 @@ namespace UsbAudio
             link.TargetPath = Helper;
             link.Arguments = "--watch";
             link.WorkingDirectory = dataFolder;
-            link.Description = "Open Save YouTube Audio when the registered flash drive is inserted";
+            link.Description = "Open Yt Usb when the registered USB drive is connected";
             link.Save();
         }
 
@@ -103,7 +104,7 @@ namespace UsbAudio
                     if (found != null && found != current)
                     {
                         if (Hash(found) != registration[2])
-                            throw new IOException("The app on the flash drive changed. Open it manually, turn auto-open off, then set it up again.");
+                            throw new IOException("The app on the USB drive changed. Open it manually, turn auto-open off, then set it up again.");
                         using (Process.Start(new ProcessStartInfo(found) { UseShellExecute = false })) { }
                     }
                     current = found;

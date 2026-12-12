@@ -32,7 +32,8 @@ jobs:
           }
           & '.\tools\src\Build.cmd'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item -LiteralPath 'Save YouTube Audio.exe' -Destination 'Save-YouTube-Audio.exe'
+          Copy-Item -LiteralPath 'Yt Usb.exe' -Destination 'Yt-Usb.exe'
+          Copy-Item -LiteralPath 'Yt Usb.exe' -Destination 'Save-YouTube-Audio.exe'
       - name: Test release selection and rollback
         shell: pwsh
         run: |
@@ -78,4 +79,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:RELEASE_TAG 'Save-YouTube-Audio.exe' --verify-tag --generate-notes
+        run: gh release create $env:RELEASE_TAG 'Yt-Usb.exe' 'Save-YouTube-Audio.exe' --verify-tag --generate-notes

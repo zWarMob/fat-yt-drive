@@ -15,9 +15,10 @@ namespace UsbAudio
 {
     sealed class AppUpdate
     {
-        internal const string CurrentVersion = "1.0.5";
+        internal const string CurrentVersion = "1.0.6";
         private const string Repository = "zWarMob/fat-yt-drive";
-        private const string AssetName = "Save-YouTube-Audio.exe";
+        private const string AssetName = "Yt-Usb.exe";
+        private const string LegacyAssetName = "Save-YouTube-Audio.exe";
         private const int MaxDownload = 5 * 1024 * 1024;
         public readonly Version Version;
         internal readonly Uri Download;
@@ -61,8 +62,11 @@ namespace UsbAudio
             if (version <= installed)
                 return null;
 
-            var asset = (release.assets ?? new Asset[0]).FirstOrDefault(candidate => candidate.name == AssetName);
-            string url = "https://github.com/" + Repository + "/releases/download/" + release.tag_name + "/" + AssetName;
+            var assets = release.assets ?? new Asset[0];
+            var asset = assets.FirstOrDefault(candidate => candidate.name == AssetName) ??
+                assets.FirstOrDefault(candidate => candidate.name == LegacyAssetName);
+            string url = "https://github.com/" + Repository + "/releases/download/" + release.tag_name + "/" +
+                (asset == null ? AssetName : asset.name);
             if (asset == null || asset.browser_download_url != url || asset.size <= 0 || asset.size > MaxDownload ||
                 !Regex.IsMatch(asset.digest ?? "", @"^sha256:[a-fA-F0-9]{64}$"))
                 throw new IOException("The GitHub release is missing a verifiable app download.");
@@ -76,7 +80,7 @@ namespace UsbAudio
             string folder = StagingFolder(app);
             Directory.CreateDirectory(folder);
             if (File.Exists(Path.Combine(folder, "previous.exe")))
-                throw new IOException("A previous update backup is still present in tools\\.app-update. See README.txt.");
+                throw new IOException("A previous update backup is still present in tools\\.app-update. See README.md.");
             string staged = Path.Combine(folder, "download.exe");
             string helper = Path.Combine(folder, "helper.exe");
             bool started = false;
@@ -208,7 +212,7 @@ namespace UsbAudio
         private static HttpWebResponse Request(Uri uri)
         {
             var request = WebRequest.CreateHttp(uri);
-            request.UserAgent = "Fat-YT-Drive/" + CurrentVersion;
+            request.UserAgent = "Yt-Usb/" + CurrentVersion;
             request.AllowAutoRedirect = false;
             request.Timeout = 15000;
             request.ReadWriteTimeout = 15000;

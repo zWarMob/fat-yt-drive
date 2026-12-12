@@ -266,7 +266,7 @@ namespace UsbAudio
         {
             string path = Path.Combine(tools, name);
             if (!File.Exists(path))
-                throw new FileNotFoundException(name + " is missing from the tools folder. See README.txt.", path);
+                throw new FileNotFoundException(name + " is missing from the tools folder. See README.md.", path);
             return path;
         }
 

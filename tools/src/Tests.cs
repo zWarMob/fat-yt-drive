@@ -74,7 +74,7 @@ namespace UsbAudio
             Task.Run(delegate { autoOpen.Enable(app); }).GetAwaiter().GetResult();
             Check(autoOpen.Enabled && File.Exists(shortcut), "create the opt-in shortcut in the test folder");
             var registration = File.ReadAllLines(Path.Combine(root, "Test Local AppData", "drive.txt"));
-            Check(AutoOpen.FindRegisteredDrive(registration) == app, "discover the actual flash drive by its registered serial and path");
+            Check(AutoOpen.FindRegisteredDrive(registration) == app, "discover the actual USB drive by its registered serial and path");
             registration[0] = (uint.Parse(registration[0]) ^ 1).ToString();
             Check(AutoOpen.FindRegisteredDrive(registration) == null, "ignore a different volume");
             autoOpen.Disable();
@@ -209,12 +209,19 @@ namespace UsbAudio
 
         private static void CheckUpdater(string root)
         {
-            const string asset = "https://github.com/zWarMob/fat-yt-drive/releases/download/v2.0.0/Save-YouTube-Audio.exe";
+            const string asset = "https://github.com/zWarMob/fat-yt-drive/releases/download/v2.0.0/Yt-Usb.exe";
+            string legacyAsset = "https://github.com/zWarMob/fat-yt-drive/releases/download/v2.0.0/Save-YouTube-Audio.exe";
             string release = "{\"tag_name\":\"v2.0.0\",\"assets\":[{\"name\":\"Save-YouTube-Audio.exe\",\"browser_download_url\":\"" +
-                asset + "\",\"size\":100,\"digest\":\"sha256:" + new string('a', 64) + "\"}]}";
+                legacyAsset + "\",\"size\":100,\"digest\":\"sha256:" + new string('a', 64) +
+                "\"},{\"name\":\"Yt-Usb.exe\",\"browser_download_url\":\"" + asset +
+                "\",\"size\":100,\"digest\":\"sha256:" + new string('a', 64) + "\"}]}";
             var update = AppUpdate.ReadRelease(release, new Version(1, 0, 0));
             Check(update.Version == new Version(2, 0, 0) && update.Download.AbsoluteUri == asset, "select the newer release asset");
             Check(AppUpdate.ReadRelease(release, new Version(2, 0, 0)) == null, "skip installed versions");
+            string legacyRelease = "{\"tag_name\":\"v2.0.0\",\"assets\":[{\"name\":\"Save-YouTube-Audio.exe\",\"browser_download_url\":\"" +
+                legacyAsset + "\",\"size\":100,\"digest\":\"sha256:" + new string('a', 64) + "\"}]}";
+            Check(AppUpdate.ReadRelease(legacyRelease, new Version(1, 0, 0)).Download.AbsoluteUri == legacyAsset,
+                "support updates from releases with the previous app filename");
             try
             {
                 AppUpdate.ReadRelease(release.Replace("sha256:", ""), new Version(1, 0, 0));

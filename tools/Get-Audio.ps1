@@ -7,7 +7,7 @@ if (-not $link) {
 
 $ytDlp = Join-Path $PSScriptRoot 'yt-dlp.exe'
 if (-not (Test-Path -LiteralPath $ytDlp -PathType Leaf)) {
-    throw "Missing $ytDlp. See README.txt for the download source."
+    throw "Missing $ytDlp. See README.md for the download source."
 }
 
 if ($link -eq 'u') {
@@ -37,7 +37,7 @@ if (-not $videoId) {
 foreach ($name in @('ffmpeg.exe', 'ffprobe.exe', 'deno.exe')) {
     $tool = Join-Path $PSScriptRoot $name
     if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) {
-        throw "Missing $tool. See README.txt for the download source."
+        throw "Missing $tool. See README.md for the download source."
     }
 }
 
