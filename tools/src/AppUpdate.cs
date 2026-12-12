@@ -15,10 +15,12 @@ namespace UsbAudio
 {
     sealed class AppUpdate
     {
-        internal const string CurrentVersion = "1.0.6";
+        internal const string CurrentVersion = "1.0.7";
         private const string Repository = "zWarMob/fat-yt-drive";
         private const string AssetName = "Yt-Usb.exe";
         private const string LegacyAssetName = "Save-YouTube-Audio.exe";
+        // The .NET 4.0 reference enum predates its named TLS 1.2 member.
+        private const SecurityProtocolType Tls12 = (SecurityProtocolType)3072;
         private const int MaxDownload = 5 * 1024 * 1024;
         public readonly Version Version;
         internal readonly Uri Download;
@@ -211,12 +213,18 @@ namespace UsbAudio
 
         private static HttpWebResponse Request(Uri uri)
         {
+            ConfigureTls();
             var request = WebRequest.CreateHttp(uri);
             request.UserAgent = "Yt-Usb/" + CurrentVersion;
             request.AllowAutoRedirect = false;
             request.Timeout = 15000;
             request.ReadWriteTimeout = 15000;
             return (HttpWebResponse)request.GetResponse();
+        }
+
+        internal static void ConfigureTls()
+        {
+            ServicePointManager.SecurityProtocol = Tls12;
         }
 
         private sealed class Release

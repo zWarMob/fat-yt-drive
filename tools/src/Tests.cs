@@ -213,6 +213,9 @@ namespace UsbAudio
 
         private static void CheckUpdater(string root)
         {
+            AppUpdate.ConfigureTls();
+            Check((int)System.Net.ServicePointManager.SecurityProtocol == 3072,
+                "use TLS 1.2 for GitHub requests");
             const string asset = "https://github.com/zWarMob/fat-yt-drive/releases/download/v2.0.0/Yt-Usb.exe";
             string legacyAsset = "https://github.com/zWarMob/fat-yt-drive/releases/download/v2.0.0/Save-YouTube-Audio.exe";
             string release = "{\"tag_name\":\"v2.0.0\",\"assets\":[{\"name\":\"Save-YouTube-Audio.exe\",\"browser_download_url\":\"" +
