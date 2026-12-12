@@ -87,15 +87,19 @@ namespace UsbAudio
                 Application.DoEvents();
                 var controls = Descendants(window).ToArray();
                 var list = controls.OfType<ListBox>().Single();
+                var homeView = controls.OfType<Panel>().Single(panel => panel.AccessibleName == "home-view");
+                var previewView = controls.OfType<Panel>().Single(panel => panel.AccessibleName == "preview-view");
                 Check(window.Visible && window.Text == UiText.Get(Phrase.AppTitle, false) &&
-                    list.Items.Cast<string>().SequenceEqual(ordered), "Bulgarian window shows the saved tracks on launch");
+                    homeView.Visible && !previewView.Visible && list.Items.Cast<string>().SequenceEqual(ordered),
+                    "launch opens the home view with the saved tracks");
                 var globe = controls.OfType<Button>().Single(button => button.AccessibleName == UiText.Get(Phrase.Language, false));
                 globe.PerformClick();
                 Check(window.Text == UiText.Get(Phrase.AppTitle, true) &&
                     list.AccessibleName == UiText.Get(Phrase.Music, true), "globe switches the whole window to English");
                 controls.OfType<TextBox>().Single(box => box.AccessibleName == UiText.Get(Phrase.LinkLabel, true)).Text = "not a link";
-                Check(controls.OfType<Label>().Any(label => label.Text == UiText.Get(Phrase.InvalidLink, true)),
-                    "editing the link updates the status without a preview button");
+                Check(homeView.Visible && !previewView.Visible &&
+                    controls.OfType<Label>().Any(label => label.Text == UiText.Get(Phrase.InvalidLink, true)),
+                    "invalid links stay on the home view with a clear error");
                 window.Close();
             }
 

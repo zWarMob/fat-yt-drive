@@ -59,19 +59,38 @@ namespace UsbAudio
         }
     }
 
+    enum AudioScreen { Home, LoadingPreview, Preview, Saving, Success }
+
     sealed class AudioWindow : Form
     {
         private readonly Audio audio;
         private readonly AutoOpen autoOpen;
+        private readonly Panel homeView = new Panel { Dock = DockStyle.Fill, AccessibleName = "home-view" };
+        private readonly Panel previewView = new Panel { Dock = DockStyle.Fill, AccessibleName = "preview-view" };
+        private readonly Panel activityView = new Panel { Dock = DockStyle.Fill, AccessibleName = "activity-view" };
+        private readonly Panel successView = new Panel { Dock = DockStyle.Fill, AccessibleName = "success-view" };
+        private readonly Label homeTitle = new Label { TextAlign = ContentAlignment.MiddleLeft };
+        private readonly Label homeHint = new Label { TextAlign = ContentAlignment.MiddleLeft };
         private readonly Label linkLabel = new Label();
         private readonly TextBox link = new TextBox();
         private readonly Button paste = new Button();
         private readonly System.Windows.Forms.Timer previewDelay = new System.Windows.Forms.Timer { Interval = 500 };
+        private readonly System.Windows.Forms.Timer successDelay = new System.Windows.Forms.Timer { Interval = 2000 };
         private readonly PictureBox thumbnail = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom };
         private readonly Label title = new Label { AutoEllipsis = true };
         private readonly Label nameLabel = new Label();
         private readonly TextBox name = new TextBox { MaxLength = 104 };
+        private readonly Button changeLink = new Button();
         private readonly Button save = new Button();
+        private readonly Label activityMessage = new Label { TextAlign = ContentAlignment.MiddleCenter };
+        private readonly Label activityHint = new Label { TextAlign = ContentAlignment.MiddleCenter };
+        private readonly ProgressBar activityProgress = new ProgressBar
+        {
+            Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 30, Dock = DockStyle.Fill
+        };
+        private readonly Label successMark = new Label { Text = "\u2713", TextAlign = ContentAlignment.MiddleCenter };
+        private readonly Label successMessage = new Label { TextAlign = ContentAlignment.MiddleCenter };
+        private readonly Label returningHome = new Label { TextAlign = ContentAlignment.MiddleCenter };
         private readonly Label tracksLabel = new Label();
         private readonly ListBox tracks = new ListBox { HorizontalScrollbar = true, IntegralHeight = false };
         private readonly Label tracksStatus = new Label();
@@ -83,9 +102,11 @@ namespace UsbAudio
         private readonly ToolStripMenuItem options = new ToolStripMenuItem();
         private readonly ToolStripMenuItem update = new ToolStripMenuItem();
         private Preview selected;
+        private AudioScreen screen = AudioScreen.Home;
         private Phrase statusPhrase = Phrase.Ready;
         private object[] statusArgs = new object[0];
         private string errorDetail;
+        private string successFileName;
         private bool english;
         private bool busy;
         private bool previewing;
@@ -97,8 +118,8 @@ namespace UsbAudio
             this.audio = audio;
             this.autoOpen = autoOpen;
             this.english = english;
-            ClientSize = new Size(860, 545);
-            MinimumSize = new Size(770, 525);
+            ClientSize = new Size(920, 590);
+            MinimumSize = new Size(820, 550);
             AutoScaleMode = AutoScaleMode.Font;
             Font = new Font("Segoe UI", 10);
             StartPosition = FormStartPosition.CenterScreen;
@@ -120,18 +141,24 @@ namespace UsbAudio
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            var editor = new TableLayoutPanel { ColumnCount = 1, RowCount = 9, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 16, 0) };
+            var editor = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 16, 0) };
             editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            AddRow(editor, linkLabel, 26, DockStyle.Fill);
-            AddRow(editor, ButtonRow(link, paste), 36, DockStyle.Fill);
-            AddRow(editor, thumbnail, 0, DockStyle.Fill);
-            AddRow(editor, title, 30, DockStyle.Fill);
-            title.Font = new Font(Font, FontStyle.Bold);
-            AddRow(editor, nameLabel, 25, DockStyle.Fill);
-            AddRow(editor, name, 32, DockStyle.Top);
-            AddRow(editor, ButtonRow(save), 38, DockStyle.Fill);
-            AddRow(editor, status, 64, DockStyle.Fill);
+            editor.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            AddRow(editor, status, 56, DockStyle.Fill);
             AddRow(editor, details, 24, DockStyle.Top);
+            status.Padding = new Padding(4, 6, 4, 0);
+
+            var flowHost = new Panel { Dock = DockStyle.Fill };
+            flowHost.Controls.Add(homeView);
+            flowHost.Controls.Add(previewView);
+            flowHost.Controls.Add(activityView);
+            flowHost.Controls.Add(successView);
+            editor.Controls.Add(flowHost, 0, 0);
+
+            BuildHomeView();
+            BuildPreviewView();
+            BuildActivityView();
+            BuildSuccessView();
 
             var library = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, Dock = DockStyle.Fill, Margin = Padding.Empty };
             library.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -155,6 +182,16 @@ namespace UsbAudio
             autoOpenToggle.Click += async delegate { await ConfigureAutoOpen(); };
             link.TextChanged += delegate { QueuePreview(); };
             previewDelay.Tick += async delegate { await LoadPreview(); };
+            successDelay.Tick += delegate
+            {
+                successDelay.Stop();
+                link.Clear();
+                ClearPreview();
+                successFileName = null;
+                SetStatus(Phrase.Ready);
+                SetFlowView(AudioScreen.Home);
+                RefreshControls();
+            };
             paste.Click += delegate
             {
                 try
@@ -176,6 +213,12 @@ namespace UsbAudio
                 }
             };
             save.Click += async delegate { await SaveAudio(); };
+            changeLink.Click += delegate
+            {
+                SetStatus(Phrase.Ready);
+                SetFlowView(AudioScreen.Home);
+                link.Focus();
+            };
             details.LinkClicked += delegate { MessageBox.Show(this, errorDetail, Text, MessageBoxButtons.OK, MessageBoxIcon.Information); };
             update.Click += async delegate
             {
@@ -194,8 +237,9 @@ namespace UsbAudio
                     MessageBox.Show(this, Tr(Phrase.WaitToClose), Text);
                 }
             };
-            FormClosed += delegate { previewDelay.Dispose(); ClearPreview(); };
+            FormClosed += delegate { previewDelay.Dispose(); successDelay.Dispose(); ClearPreview(); };
             UpdateText();
+            SetFlowView(AudioScreen.Home);
             RefreshControls();
         }
 
@@ -229,17 +273,122 @@ namespace UsbAudio
             return row;
         }
 
+        private void BuildHomeView()
+        {
+            homeTitle.Font = new Font(Font.FontFamily, 18, FontStyle.Bold);
+            homeHint.ForeColor = SystemColors.GrayText;
+            homeHint.Padding = new Padding(0, 0, 0, 8);
+
+            var layout = new TableLayoutPanel
+            {
+                ColumnCount = 1, RowCount = 6, Dock = DockStyle.Fill, Padding = new Padding(12, 4, 12, 4)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            AddRow(layout, homeTitle, 42, DockStyle.Fill);
+            AddRow(layout, homeHint, 54, DockStyle.Fill);
+            AddRow(layout, linkLabel, 27, DockStyle.Fill);
+            AddRow(layout, ButtonRow(link, paste), 38, DockStyle.Fill);
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            homeView.Controls.Add(layout);
+        }
+
+        private void BuildPreviewView()
+        {
+            title.Font = new Font(Font, FontStyle.Bold);
+            title.Padding = new Padding(2, 8, 2, 0);
+            thumbnail.BorderStyle = BorderStyle.FixedSingle;
+            thumbnail.BackColor = Color.FromArgb(245, 246, 248);
+            save.BackColor = Color.FromArgb(36, 132, 72);
+            save.ForeColor = Color.White;
+            save.FlatStyle = FlatStyle.Flat;
+            save.UseVisualStyleBackColor = false;
+
+            var layout = new TableLayoutPanel
+            {
+                ColumnCount = 1, RowCount = 6, Dock = DockStyle.Fill, Padding = new Padding(12, 4, 12, 4)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 65));
+            AddRow(layout, title, 42, DockStyle.Fill);
+            AddRow(layout, nameLabel, 26, DockStyle.Fill);
+            AddRow(layout, name, 32, DockStyle.Top);
+            AddRow(layout, ButtonRow(changeLink, save), 42, DockStyle.Fill);
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 35));
+            layout.Controls.Add(thumbnail, 0, 0);
+            previewView.Controls.Add(layout);
+        }
+
+        private void BuildActivityView()
+        {
+            activityMessage.Font = new Font(Font.FontFamily, 16, FontStyle.Bold);
+            activityHint.ForeColor = SystemColors.GrayText;
+            var layout = new TableLayoutPanel
+            {
+                ColumnCount = 1, RowCount = 5, Dock = DockStyle.Fill, Padding = new Padding(28, 8, 28, 8)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 1));
+            AddRow(layout, activityMessage, 42, DockStyle.Fill);
+            AddRow(layout, activityHint, 48, DockStyle.Fill);
+            AddRow(layout, activityProgress, 18, DockStyle.Fill);
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 1));
+            activityView.Controls.Add(layout);
+        }
+
+        private void BuildSuccessView()
+        {
+            successView.BackColor = Color.FromArgb(232, 246, 236);
+            successMark.Font = new Font(Font.FontFamily, 42, FontStyle.Bold);
+            successMark.ForeColor = Color.FromArgb(31, 126, 67);
+            successMark.BackColor = Color.Transparent;
+            successMessage.Font = new Font(Font.FontFamily, 14, FontStyle.Bold);
+            successMessage.ForeColor = Color.FromArgb(31, 106, 57);
+            successMessage.BackColor = Color.Transparent;
+            returningHome.ForeColor = Color.FromArgb(75, 105, 83);
+            returningHome.BackColor = Color.Transparent;
+
+            var layout = new TableLayoutPanel
+            {
+                ColumnCount = 1, RowCount = 5, Dock = DockStyle.Fill, Padding = new Padding(16)
+            };
+            layout.BackColor = successView.BackColor;
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 1));
+            AddRow(layout, successMark, 68, DockStyle.Fill);
+            AddRow(layout, successMessage, 64, DockStyle.Fill);
+            AddRow(layout, returningHome, 32, DockStyle.Fill);
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 1));
+            successView.Controls.Add(layout);
+        }
+
         private void QueuePreview()
         {
             previewDelay.Stop();
             string id = Audio.VideoId(link.Text);
-            if (selected == null || selected.id != id)
+            if (selected != null && selected.id == id)
             {
+                if (saved)
+                    SetStatus(Phrase.Duplicate, name.Text + ".mp3");
+                else
+                    SetStatus(selected.Thumbnail == null ? Phrase.NoThumbnail : Phrase.ReadyToSave);
+                SetFlowView(AudioScreen.Preview);
+                RefreshControls();
+                return;
+            }
+
+            if (selected != null)
                 ClearPreview();
-                SetStatus(id != null ? Phrase.LoadingPreview :
-                    string.IsNullOrWhiteSpace(link.Text) ? Phrase.Ready : Phrase.InvalidLink);
-                if (id != null)
-                    previewDelay.Start();
+            if (id != null)
+            {
+                SetStatus(Phrase.LoadingPreview);
+                SetFlowView(AudioScreen.LoadingPreview);
+                previewDelay.Start();
+            }
+            else
+            {
+                SetFlowView(AudioScreen.Home);
+                SetStatus(string.IsNullOrWhiteSpace(link.Text) ? Phrase.Ready : Phrase.InvalidLink);
             }
             RefreshControls();
         }
@@ -252,6 +401,7 @@ namespace UsbAudio
                 return;
 
             previewing = true;
+            SetFlowView(AudioScreen.LoadingPreview);
             RefreshControls();
             Func<bool> isCurrent = () => Audio.VideoId(link.Text) == id;
             try
@@ -283,13 +433,17 @@ namespace UsbAudio
                     }
                     else
                         SetStatus(selected.Thumbnail == null ? Phrase.NoThumbnail : Phrase.ReadyToSave);
+                    SetFlowView(AudioScreen.Preview);
                 }, isCurrent);
             }
             finally
             {
                 previewing = false;
                 if (!isCurrent() && !previewDelay.Enabled && Audio.VideoId(link.Text) != null)
+                {
+                    SetFlowView(AudioScreen.LoadingPreview);
                     previewDelay.Start();
+                }
                 RefreshControls();
             }
         }
@@ -305,10 +459,12 @@ namespace UsbAudio
             }
 
             Preview video = selected;
+            SetFlowView(AudioScreen.Saving);
             await Work(Phrase.Saving, Phrase.SaveError, async delegate
             {
                 if (File.Exists(Path.Combine(audio.Music, fileName)))
                 {
+                    SetFlowView(AudioScreen.Preview);
                     SetStatus(Phrase.NameTaken);
                     return;
                 }
@@ -317,6 +473,10 @@ namespace UsbAudio
                 name.Text = Path.GetFileNameWithoutExtension(result);
                 RefreshTracks(Path.GetFileName(result));
                 SetStatus(Phrase.Saved, Path.GetFileName(result));
+                successFileName = Path.GetFileName(result);
+                successMessage.Text = Tr(Phrase.Saved, successFileName);
+                SetFlowView(AudioScreen.Success);
+                successDelay.Start();
             });
         }
 
@@ -462,11 +622,18 @@ namespace UsbAudio
             Text = Tr(Phrase.AppTitle);
             options.Text = Tr(Phrase.Options);
             update.Text = Tr(Phrase.Update);
+            homeTitle.Text = Tr(Phrase.HomeTitle);
+            homeHint.Text = Tr(Phrase.HomeHint);
             linkLabel.Text = link.AccessibleName = Tr(Phrase.LinkLabel);
             paste.Text = Tr(Phrase.Paste);
             title.Text = selected == null ? Tr(Phrase.Preview) : selected.title;
             nameLabel.Text = name.AccessibleName = Tr(Phrase.NameLabel);
             save.Text = Tr(Phrase.Save);
+            changeLink.Text = Tr(Phrase.ChangeLink);
+            activityMessage.Text = Tr(screen == AudioScreen.Saving ? Phrase.Saving : Phrase.LoadingPreview);
+            activityHint.Text = Tr(screen == AudioScreen.Saving ? Phrase.SavingHint : Phrase.LoadingHint);
+            successMessage.Text = successFileName == null ? "" : Tr(Phrase.Saved, successFileName);
+            returningHome.Text = Tr(Phrase.ReturningHome);
             tracksLabel.Text = tracks.AccessibleName = Tr(Phrase.Music);
             UpdateTracksStatus();
             language.Text = english ? "\U0001F310 BG" : "\U0001F310 EN";
@@ -482,14 +649,62 @@ namespace UsbAudio
             statusPhrase = phrase;
             statusArgs = args;
             status.Text = Tr(phrase, args);
+            status.ForeColor = IsError(phrase) ? Color.Firebrick :
+                phrase == Phrase.Duplicate ? Color.DarkGoldenrod :
+                phrase == Phrase.ReadyToSave ? Color.SeaGreen : SystemColors.ControlText;
             details.Visible = false;
+            UpdateStatusLayout();
         }
 
         private void ShowError(Phrase phrase, Exception error)
         {
             SetStatus(phrase);
             errorDetail = error.Message;
+            if (phrase == Phrase.PreviewError)
+                SetFlowView(AudioScreen.Home);
+            else if (phrase == Phrase.SaveError)
+                SetFlowView(AudioScreen.Preview);
             details.Visible = true;
+            UpdateStatusLayout();
+        }
+
+        private static bool IsError(Phrase phrase)
+        {
+            return phrase == Phrase.InvalidLink || phrase == Phrase.PreviewError || phrase == Phrase.SaveError ||
+                phrase == Phrase.InvalidName || phrase == Phrase.NameTaken || phrase == Phrase.ClipboardError;
+        }
+
+        private void SetFlowView(AudioScreen next)
+        {
+            screen = next;
+            homeView.Visible = next == AudioScreen.Home;
+            previewView.Visible = next == AudioScreen.Preview;
+            activityView.Visible = next == AudioScreen.LoadingPreview || next == AudioScreen.Saving;
+            successView.Visible = next == AudioScreen.Success;
+            status.Visible = next == AudioScreen.Home || next == AudioScreen.Preview;
+            if (!status.Visible)
+                details.Visible = false;
+            UpdateStatusLayout();
+
+            if (next == AudioScreen.LoadingPreview || next == AudioScreen.Saving)
+            {
+                activityMessage.Text = Tr(next == AudioScreen.LoadingPreview ? Phrase.LoadingPreview : Phrase.Saving);
+                activityHint.Text = Tr(next == AudioScreen.LoadingPreview ? Phrase.LoadingHint : Phrase.SavingHint);
+            }
+
+            Control visibleView = next == AudioScreen.Home ? (Control)homeView :
+                next == AudioScreen.Preview ? previewView :
+                next == AudioScreen.Success ? successView : activityView;
+            visibleView.BringToFront();
+        }
+
+        private void UpdateStatusLayout()
+        {
+            var layout = status.Parent as TableLayoutPanel;
+            if (layout == null || layout.RowStyles.Count < 3)
+                return;
+            layout.RowStyles[1].Height = status.Visible ? 56 : 0;
+            layout.RowStyles[2].Height = details.Visible ? 24 : 0;
         }
     }
 }
