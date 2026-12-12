@@ -1,0 +1,16 @@
+This package contains unmodified third-party Windows binaries:
+
+yt-dlp 2026.12.06
+Source and releases: https://github.com/yt-dlp/yt-dlp/tree/2026.12.06
+License and third-party notices: yt-dlp-LICENSE.txt and
+yt-dlp-THIRD-PARTY-LICENSES.txt in this folder.
+
+Deno 2.9.9
+Source and releases: https://github.com/denoland/deno/tree/v2.9.9
+License: deno-LICENSE.txt in this folder.
+
+FFmpeg 9.1 essentials build by Gyan Doshi
+Build and source information: https://github.com/GyanD/codexffmpeg/releases/tag/9.1
+FFmpeg source: https://github.com/FFmpeg/FFmpeg/commit/74e4393595
+License and original build information: FFmpeg-LICENSE.txt and
+FFmpeg-README.txt in this folder.

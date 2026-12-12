@@ -34,6 +34,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item -LiteralPath 'Yt Usb.exe' -Destination 'Yt-Usb.exe'
           Copy-Item -LiteralPath 'Yt Usb.exe' -Destination 'Save-YouTube-Audio.exe'
+      - name: Create portable package
+        shell: pwsh
+        run: .\tools\src\Package.ps1 -OutputPath (Join-Path $PWD 'Yt-Usb-Portable.zip')
       - name: Test release selection and rollback
         shell: pwsh
         run: |
@@ -52,33 +55,30 @@ jobs:
           $compiler = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $sources = @(Get-ChildItem -LiteralPath 'tools\src' -Filter '*.cs' | ForEach-Object FullName)
           $scratch = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
-          $appFolder = New-Item -ItemType Directory -Path (Join-Path $scratch.FullName 'fat-yt-drive')
-          $tools = New-Item -ItemType Directory -Path (Join-Path $appFolder.FullName 'tools')
-          $archive = Join-Path $scratch.FullName 'ffmpeg.zip'
-          Invoke-WebRequest -Uri 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip' -OutFile $archive
-          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd') {
-            throw 'The FFmpeg archive did not match the expected SHA-256.'
-          }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $zip = [IO.Compression.ZipFile]::OpenRead($archive)
-          try {
-            foreach ($name in @('ffmpeg.exe', 'ffprobe.exe')) {
-              $entry = $zip.GetEntry("ffmpeg-9.1-essentials_build/bin/$name")
-              if (-not $entry) { throw "Missing $name in FFmpeg archive." }
-              [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $tools.FullName $name))
-            }
+          [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $PWD 'Yt-Usb-Portable.zip'), $scratch.FullName)
+          $appFolder = Join-Path $scratch.FullName 'fat-yt-drive'
+          $tools = Join-Path $appFolder 'tools'
+          if (-not (Test-Path -LiteralPath (Join-Path $appFolder 'Yt-Usb.exe'))) { throw 'The packaged app is missing.' }
+          foreach ($notice in @('THIRD-PARTY-NOTICES.txt', 'yt-dlp-LICENSE.txt', 'yt-dlp-THIRD-PARTY-LICENSES.txt', 'deno-LICENSE.txt', 'FFmpeg-LICENSE.txt', 'FFmpeg-README.txt')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $appFolder "licenses\$notice"))) { throw "Missing license notice: $notice" }
           }
-          finally { $zip.Dispose() }
+          if (Test-Path -LiteralPath (Join-Path $scratch.FullName 'Music')) { throw 'The package must not include a Music folder.' }
+          foreach ($name in @('yt-dlp.exe', 'deno.exe', 'ffmpeg.exe', 'ffprobe.exe')) {
+            $versionFlag = if ($name -in @('ffmpeg.exe', 'ffprobe.exe')) { '-version' } else { '--version' }
+            & (Join-Path $tools $name) $versionFlag
+            if ($LASTEXITCODE -ne 0) { throw "Packaged $name failed its version check." }
+          }
           $tests = Join-Path $scratch.FullName 'Tests.exe'
           & $compiler /nologo /codepage:65001 /warnaserror+ /main:UsbAudio.Tests /reference:System.Web.Extensions.dll "/out:$tests" @sources
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $fixture = Join-Path $scratch.FullName 'fixture.m4a'
-          & (Join-Path $tools.FullName 'ffmpeg.exe') -v error -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=1' -c:a aac $fixture
+          & (Join-Path $tools 'ffmpeg.exe') -v error -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=1' -c:a aac $fixture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $tests --metadata-only $appFolder.FullName $fixture
+          & $tests --metadata-only $appFolder $fixture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish executable
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:RELEASE_TAG 'Yt-Usb.exe' 'Save-YouTube-Audio.exe' --verify-tag --generate-notes
+        run: gh release create $env:RELEASE_TAG 'Yt-Usb-Portable.zip' 'Yt-Usb.exe' 'Save-YouTube-Audio.exe' --verify-tag --generate-notes
