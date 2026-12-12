@@ -41,7 +41,12 @@ foreach ($name in @('ffmpeg.exe', 'ffprobe.exe', 'deno.exe')) {
     }
 }
 
-$musicDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'Music'
+$appRoot = Split-Path -Parent $PSScriptRoot
+$usbRoot = [IO.Directory]::GetParent($appRoot)
+if ($null -eq $usbRoot) {
+    $usbRoot = Get-Item -LiteralPath $appRoot
+}
+$musicDir = Join-Path $usbRoot.FullName 'Music'
 New-Item -ItemType Directory -Path $musicDir -Force | Out-Null
 $deno = Join-Path $PSScriptRoot 'deno.exe'
 $options = @(

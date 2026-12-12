@@ -29,8 +29,10 @@ namespace UsbAudio
 
         public Audio(string root)
         {
-            tools = Path.Combine(root, "tools");
-            Music = Path.Combine(root, "Music");
+            string appRoot = Path.GetFullPath(root);
+            var usbRoot = Directory.GetParent(appRoot);
+            tools = Path.Combine(appRoot, "tools");
+            Music = Path.Combine(usbRoot == null ? appRoot : usbRoot.FullName, "Music");
         }
 
         public static string VideoId(string link)

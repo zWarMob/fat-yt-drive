@@ -40,10 +40,11 @@ jobs:
           $compiler = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $sources = @(Get-ChildItem -LiteralPath 'tools\src' -Filter '*.cs' | ForEach-Object FullName)
           $scratch = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
+          $appFolder = New-Item -ItemType Directory -Path (Join-Path $scratch.FullName 'fat-yt-drive')
           $tests = Join-Path $scratch.FullName 'Tests.exe'
           & $compiler /nologo /codepage:65001 /warnaserror+ /main:UsbAudio.Tests /reference:System.Web.Extensions.dll "/out:$tests" @sources
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $tests --updater-only $scratch.FullName
+          & $tests --updater-only $appFolder.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test MP3 metadata and artwork
         shell: pwsh
@@ -51,7 +52,8 @@ jobs:
           $compiler = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           $sources = @(Get-ChildItem -LiteralPath 'tools\src' -Filter '*.cs' | ForEach-Object FullName)
           $scratch = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
-          $tools = New-Item -ItemType Directory -Path (Join-Path $scratch.FullName 'tools')
+          $appFolder = New-Item -ItemType Directory -Path (Join-Path $scratch.FullName 'fat-yt-drive')
+          $tools = New-Item -ItemType Directory -Path (Join-Path $appFolder.FullName 'tools')
           $archive = Join-Path $scratch.FullName 'ffmpeg.zip'
           Invoke-WebRequest -Uri 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip' -OutFile $archive
           if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd') {
@@ -73,7 +75,7 @@ jobs:
           $fixture = Join-Path $scratch.FullName 'fixture.m4a'
           & (Join-Path $tools.FullName 'ffmpeg.exe') -v error -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=1' -c:a aac $fixture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $tests --metadata-only $scratch.FullName $fixture
+          & $tests --metadata-only $appFolder.FullName $fixture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish executable
         shell: pwsh

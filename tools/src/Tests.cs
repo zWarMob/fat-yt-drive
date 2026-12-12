@@ -213,6 +213,7 @@ namespace UsbAudio
 
         private static void CheckUpdater(string root)
         {
+            CheckMusicLayout(root);
             AppUpdate.ConfigureTls();
             Check((int)System.Net.ServicePointManager.SecurityProtocol == 3072,
                 "use TLS 1.2 for GitHub requests");
@@ -259,6 +260,16 @@ namespace UsbAudio
                     "retain the original until restarting the updated app");
             });
             Check(!File.Exists(backup), "remove the backup after successful restart");
+        }
+
+        private static void CheckMusicLayout(string appRoot)
+        {
+            string usbRoot = Directory.GetParent(Path.GetFullPath(appRoot)).FullName;
+            Check(new Audio(appRoot).Music == Path.Combine(usbRoot, "Music"),
+                "store music at the USB root beside the app folder");
+            string driveRoot = Path.GetPathRoot(appRoot);
+            Check(new Audio(driveRoot).Music == Path.Combine(driveRoot, "Music"),
+                "keep working when the app is installed at the USB root");
         }
 
         private static void Check(bool success, string description)

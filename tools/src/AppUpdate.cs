@@ -15,7 +15,7 @@ namespace UsbAudio
 {
     sealed class AppUpdate
     {
-        internal const string CurrentVersion = "1.0.7";
+        internal const string CurrentVersion = "1.0.8";
         private const string Repository = "zWarMob/fat-yt-drive";
         private const string AssetName = "Yt-Usb.exe";
         private const string LegacyAssetName = "Save-YouTube-Audio.exe";
